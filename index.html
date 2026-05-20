@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MTProto Proxy Hub</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #fff;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: auto;
+      padding: 32px 20px;
+    }
+
+    h1 {
+      font-size: 42px;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      margin-bottom: 28px;
+      line-height: 1.6;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    button {
+      border: none;
+      background: #2563eb;
+      color: white;
+      padding: 14px 18px;
+      border-radius: 14px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 600;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      opacity: 0.95;
+    }
+
+    .secondary {
+      background: #1e293b;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 18px;
+      backdrop-filter: blur(8px);
+    }
+
+    .card h2 {
+      margin-top: 0;
+      font-size: 22px;
+    }
+
+    .desc {
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .proxy-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 600px;
+      overflow: auto;
+    }
+
+    .proxy-item {
+      background: #111827;
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      transition: 0.2s;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .proxy-item:hover {
+      background: #1d4ed8;
+      transform: scale(1.01);
+    }
+
+    .small {
+      font-size: 12px;
+      color: #cbd5e1;
+      word-break: break-all;
+      margin-top: 6px;
+    }
+
+    .status {
+      margin-bottom: 18px;
+      color: #93c5fd;
+    }
+
+    .footer {
+      margin-top: 40px;
+      color: #64748b;
+      font-size: 13px;
+    }
+
+    .loader {
+      opacity: 0.7;
+      padding: 10px 0;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>MTProto Proxy Hub</h1>
+
+    <div class="subtitle">
+      Автоматическая загрузка свежих MTProto прокси из GitHub.<br>
+      Нажми на любой прокси — Telegram сразу предложит подключение.
+    </div>
+
+    <div class="controls">
+      <button onclick="loadAll()">🔄 Обновить прокси</button>
+      <button class="secondary" onclick="scrollToTop()">⬆️ Наверх</button>
+    </div>
+
+    <div class="status" id="status">Загрузка прокси...</div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>🇷🇺 RU Proxy</h2>
+        <div class="desc">
+          Маскировка под Yandex, VK, Mail.ru, Gosuslugi, Sber, Mos.ru и др.
+          Нацелен на стабильность в РФ и Иране.
+        </div>
+        <div class="proxy-list" id="ru-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>🌍 EU Proxy</h2>
+        <div class="desc">
+          Маскировка под Google, Amazon, Microsoft, Cloudflare и другие сервисы.
+          Высокая скорость вне РФ.
+        </div>
+        <div class="proxy-list" id="eu-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>⚡ ALL Proxy</h2>
+        <div class="desc">
+          Полный микс всех проверенных серверов (RU + EU).
+        </div>
+        <div class="proxy-list" id="all-list"></div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Сайт автоматически подгружает актуальные прокси напрямую из GitHub RAW.
+    </div>
+  </div>
+
+  <script>
+    const sources = {
+      ru: {
+        url: "https://raw.githubusercontent.com/kort0881/telegram-proxy-collector/main/proxy_ru.txt",
+        container: "ru-list"
+      },
+      eu: {
+        url: "https://raw.githubusercontent.com/kort0881/telegram-proxy-collector/main/proxy_eu.txt",
+        container: "eu-list"
+      },
+      all: {
+        url: "https://raw.githubusercontent.com/kort0881/telegram-proxy-collector/main/proxy_all.txt",
+        container: "all-list"
+      }
+    };
+
+    async function fetchProxyList(type) {
+      const source = sources[type];
+      const container = document.getElementById(source.container);
+
+      container.innerHTML = '<div class="loader">Загрузка...</div>';
+
+      try {
+        const response = await fetch(source.url + '?t=' + Date.now());
+        const text = await response.text();
+
+        const proxies = text
+          .split('\n')
+          .map(v => v.trim())
+          .filter(v => v.startsWith('tg://') || v.startsWith('https://t.me/proxy'));
+
+        container.innerHTML = '';
+
+        if (!proxies.length) {
+          container.innerHTML = '<div class="loader">Прокси не найдены.</div>';
+          return 0;
+        }
+
+        proxies.forEach((proxy, index) => {
+          const item = document.createElement('div');
+          item.className = 'proxy-item';
+
+          item.innerHTML = `
+            <div><strong>Proxy #${index + 1}</strong></div>
+            <div class="small">${proxy}</div>
+          `;
+
+          item.onclick = () => {
+            window.location.href = proxy;
+          };
+
+          container.appendChild(item);
+        });
+
+        return proxies.length;
+      } catch (err) {
+        console.error(err);
+        container.innerHTML = '<div class="loader">Ошибка загрузки.</div>';
+        return 0;
+      }
+    }
+
+    async function loadAll() {
+      document.getElementById('status').innerText = 'Обновление списка...';
+
+      const ru = await fetchProxyList('ru');
+      const eu = await fetchProxyList('eu');
+      const all = await fetchProxyList('all');
+
+      document.getElementById('status').innerText =
+        `Готово: RU ${ru} | EU ${eu} | ALL ${all}`;
+    }
+
+    function scrollToTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
